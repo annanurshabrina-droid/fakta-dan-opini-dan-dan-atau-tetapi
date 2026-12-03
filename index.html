@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Bahasa Indonesia</title>
+<style>
+  :root { --bg:#fff8ee; --ink:#2b2b2b; --main:#d9531e; --ok:#2e9e5b; --bad:#d1344a; --card:#ffffff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { color:var(--main); text-align:center; margin:8px 0 4px; font-size:1.7rem; }
+  .sub { text-align:center; margin:0 0 20px; opacity:.8; }
+  .card { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 3px 12px rgba(0,0,0,.08); }
+  button { font:inherit; cursor:pointer; border:none; border-radius:12px; padding:14px 18px; }
+  .menu button { display:block; width:100%; margin:10px 0; background:var(--main); color:#fff; font-size:1.05rem; }
+  .menu button small { display:block; font-size:.8rem; opacity:.9; margin-top:2px; }
+  .top { display:flex; justify-content:space-between; font-weight:600; margin-bottom:12px; }
+  .bar { height:8px; background:#eee; border-radius:8px; overflow:hidden; margin-bottom:16px; }
+  .bar div { height:100%; background:var(--main); width:0; transition:width .3s; }
+  .q { font-size:1.15rem; line-height:1.5; margin:8px 0 18px; min-height:70px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .opts button { background:#fff; border:2px solid var(--main); color:var(--main); font-weight:700; font-size:1.05rem; }
+  .opts button:hover:enabled { background:#fff0e8; }
+  .opts button.ok { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .opts button.bad { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .fb { margin-top:16px; padding:12px; border-radius:10px; display:none; line-height:1.45; }
+  .fb.show { display:block; }
+  .fb.ok { background:#e6f6ec; } .fb.bad { background:#fdeaed; }
+  .next { margin-top:14px; background:var(--main); color:#fff; width:100%; display:none; }
+  .next.show { display:block; }
+  .end { text-align:center; }
+  .end .big { font-size:3rem; font-weight:800; color:var(--main); }
+  .end button { margin:6px; background:var(--main); color:#fff; }
+  .end button.alt { background:#fff; color:var(--main); border:2px solid var(--main); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Game Bahasa Indonesia</h1>
+  <p class="sub">Pilih permainan, lalu jawab sebaik mungkin!</p>
+
+  <div id="menu" class="card menu">
+    <button onclick="start('fo')">Fakta atau Opini?<small>Tentukan kalimat tentang budaya itu fakta atau opini</small></button>
+    <button onclick="start('dt')">Dan atau Tetapi?<small>Pilih kata hubung yang tepat</small></button>
+  </div>
+
+  <div id="game" class="card hidden">
+    <div class="top"><span id="mode"></span><span id="score"></span></div>
+    <div class="bar"><div id="prog"></div></div>
+    <div class="q" id="q"></div>
+    <div class="opts" id="opts"></div>
+    <div class="fb" id="fb"></div>
+    <button class="next" id="next" onclick="nextQ()">Lanjut</button>
+  </div>
+
+  <div id="end" class="card end hidden">
+    <div>Skor kamu</div>
+    <div class="big" id="final"></div>
+    <p id="msg"></p>
+    <button onclick="start(cur)">Main lagi</button>
+    <button class="alt" onclick="toMenu()">Menu</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   EDIT SOAL DI SINI SAJA.
+   Fakta/Opini : { t:"kalimat", a:"Fakta" atau "Opini", e:"penjelasan" }
+   Dan/Tetapi  : { t:"kalimat dengan ___", a:"dan" atau "tetapi", e:"penjelasan" }
+   ============================================================ */
+const DATA = {
+  fo: {
+    title: "Fakta atau Opini?",
+    options: ["Fakta", "Opini"],
+    items: [
+      { t:"Batik ditetapkan UNESCO sebagai Warisan Budaya Takbenda pada tahun 2009.", a:"Fakta", e:"Ini bisa dibuktikan lewat data resmi UNESCO." },
+      { t:"Batik adalah pakaian tradisional yang paling indah di dunia.", a:"Opini", e:"Kata 'paling indah' adalah penilaian pribadi." },
+      { t:"Papeda dibuat dari sagu.", a:"Fakta", e:"Bahan papeda dapat dibuktikan kebenarannya." },
+      { t:"Papeda lebih enak daripada nasi.", a:"Opini", e:"Rasa 'enak' tergantung selera masing-masing." },
+      { t:"Wayang kulit dimainkan oleh seorang dalang.", a:"Fakta", e:"Peran dalang adalah hal yang dapat dibuktikan." },
+      { t:"Anak muda sebaiknya lebih sering menonton wayang.", a:"Opini", e:"Kata 'sebaiknya' menunjukkan pendapat." },
+      { t:"Indonesia memiliki ratusan suku bangsa.", a:"Fakta", e:"Jumlah suku bangsa tercatat dalam data kependudukan." },
+      { t:"Budaya luar membuat budaya daerah menjadi membosankan.", a:"Opini", e:"Kata 'membosankan' adalah perasaan, bukan bukti." },
+      { t:"Angklung dimainkan dengan cara digoyangkan.", a:"Fakta", e:"Cara memainkan angklung dapat diamati." },
+      { t:"Media sosial pasti merusak budaya tradisional.", a:"Opini", e:"Kata 'pasti merusak' adalah pendapat yang belum tentu benar." }
+    ]
+  },
+  dt: {
+    title: "Dan atau Tetapi?",
+    options: ["dan", "tetapi"],
+    items: [
+      { t:"Rendang rasanya pedas ___ gurih.", a:"dan", e:"Kedua sifat ini sejalan (sama-sama menambah), jadi pakai 'dan'." },
+      { t:"Aku suka musik tradisional, ___ teman-temanku lebih suka musik pop.", a:"tetapi", e:"Ada perbedaan/pertentangan, jadi pakai 'tetapi'." },
+      { t:"Tari Saman dimainkan secara berkelompok ___ gerakannya sangat kompak.", a:"dan", e:"Dua hal yang saling menambah, jadi pakai 'dan'." },
+      { t:"Pakaian adat itu indah, ___ harganya cukup mahal.", a:"tetapi", e:"Sifat 'indah' dan 'mahal' berlawanan arah, jadi pakai 'tetapi'." },
+      { t:"Dulu orang bermain congklak, ___ sekarang banyak yang bermain gawai.", a:"tetapi", e:"Ada perbandingan yang berlawanan antara dulu dan sekarang." },
+      { t:"Kami belajar menari ___ bermain gamelan di sanggar.", a:"dan", e:"Dua kegiatan yang dilakukan bersama, pakai 'dan'." },
+      { t:"Ia ingin membeli batik, ___ uangnya belum cukup.", a:"tetapi", e:"Keinginan dan kenyataan bertentangan, pakai 'tetapi'." },
+      { t:"Nenek menceritakan dongeng ___ kami mendengarkannya dengan senang.", a:"dan", e:"Dua kejadian yang berurutan/sejalan, pakai 'dan'." }
+    ]
+  }
+};
+
+let cur = "", list = [], i = 0, score = 0, locked = false;
+const $ = id => document.getElementById(id);
+
+function shuffle(a){ a = a.slice(); for(let k=a.length-1;k>0;k--){ const j=Math.floor(Math.random()*(k+1)); [a[k],a[j]]=[a[j],a[k]]; } return a; }
+
+function start(mode){
+  cur = mode; list = shuffle(DATA[mode].items); i = 0; score = 0;
+  $("menu").classList.add("hidden"); $("end").classList.add("hidden"); $("game").classList.remove("hidden");
+  $("mode").textContent = DATA[mode].title;
+  show();
+}
+
+function show(){
+  locked = false;
+  const it = list[i];
+  $("score").textContent = "Skor: " + score;
+  $("prog").style.width = (i / list.length * 100) + "%";
+  $("q").textContent = it.t;
+  const box = $("opts"); box.innerHTML = "";
+  DATA[cur].options.forEach(o => {
+    const b = document.createElement("button");
+    b.textContent = o; b.onclick = () => answer(b, o);
+    box.appendChild(b);
+  });
+  $("fb").className = "fb"; $("next").classList.remove("show");
+}
+
+function answer(btn, choice){
+  if (locked) return; locked = true;
+  const it = list[i], right = choice === it.a;
+  if (right) score++;
+  [...$("opts").children].forEach(b => {
+    b.disabled = true;
+    if (b.textContent === it.a) b.classList.add("ok");
+  });
+  if (!right) btn.classList.add("bad");
+  const fb = $("fb");
+  fb.className = "fb show " + (right ? "ok" : "bad");
+  fb.textContent = (right ? "Benar! " : "Belum tepat. Jawabannya: " + it.a + ". ") + it.e;
+  $("score").textContent = "Skor: " + score;
+  $("next").textContent = (i === list.length - 1) ? "Lihat hasil" : "Lanjut";
+  $("next").classList.add("show");
+}
+
+function nextQ(){
+  i++;
+  if (i >= list.length) return finish();
+  show();
+}
+
+function finish(){
+  $("game").classList.add("hidden"); $("end").classList.remove("hidden");
+  $("final").textContent = score + " / " + list.length;
+  const p = score / list.length;
+  $("msg").textContent = p === 1 ? "Sempurna! Hebat sekali!" : p >= .7 ? "Bagus! Sedikit lagi sempurna." : "Ayo coba lagi, kamu pasti bisa lebih baik!";
+}
+
+function toMenu(){ $("end").classList.add("hidden"); $("game").classList.add("hidden"); $("menu").classList.remove("hidden"); }
+</script>
+</body>
+</html>
